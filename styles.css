@@ -71,26 +71,51 @@ body {
 .header-inner {
   max-width: 720px;
   margin: 0 auto;
-  padding: 12px 16px 8px 16px;
+  padding: 10px 16px 8px 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
 }
 
 .brand-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.5px;
   text-transform: uppercase;
   color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .header-status {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 13px;
+  gap: 8px;
+  font-size: 12px;
   font-weight: 600;
+  flex-shrink: 0;
+}
+
+.header-restart-btn {
+  background-color: #334155;
+  color: #f8fafc;
+  border: 1px solid #475569;
+  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  touch-action: manipulation;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.header-restart-btn:hover {
+  background-color: #475569;
+  color: #ffffff;
 }
 
 .status-badge {
@@ -191,21 +216,42 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 12px;
   padding-bottom: 10px;
   border-bottom: 1px solid #f1f5f9;
 }
 
+.meta-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .module-pill {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.4px;
   color: #1d4ed8;
   background-color: #eff6ff;
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
   border: 1px solid #bfdbfe;
+}
+
+.id-pill {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #047857;
+  background-color: #d1fae5;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid #a7f3d0;
+  white-space: nowrap;
 }
 
 .question-counter {
@@ -494,7 +540,7 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin: 24px 0;
+  margin: 20px 0;
 }
 
 .stat-item {
@@ -535,6 +581,48 @@ body {
 
 .stat-item.incorrect-stat .stat-value {
   color: #b91c1c;
+}
+
+/* Cobertura del banco total */
+.bank-coverage-box {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-md);
+  padding: 14px;
+  margin: 16px 0;
+  text-align: left;
+}
+
+.bank-coverage-title {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #334155;
+  margin-bottom: 4px;
+}
+
+.bank-coverage-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+
+.bank-coverage-bar-track {
+  width: 100%;
+  height: 8px;
+  background-color: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bank-coverage-bar-fill {
+  height: 100%;
+  width: 0%;
+  background-color: #16a34a;
+  border-radius: 999px;
+  transition: width 0.4s ease;
 }
 
 /* Seccion de revision de respuestas */

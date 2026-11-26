@@ -15,6 +15,9 @@
     <div class="header-inner">
       <div class="brand-title">Mantenimiento Preventivo</div>
       <div class="header-status">
+        <button id="btnHeaderRestart" class="header-restart-btn" type="button" style="display: none;" title="Reiniciar con un nuevo conjunto de 30 preguntas">
+          Reiniciar
+        </button>
         <span id="headerQuestionCounter" class="status-badge">30 Preguntas</span>
         <span id="headerScoreCounter" class="status-badge" style="display: none;">0 Aciertos</span>
       </div>
@@ -31,16 +34,17 @@
     <section id="screenIntro" class="view-screen active">
       <div class="card">
         <h1 class="intro-title">Evaluacion de Mantenimiento Preventivo</h1>
-        <p class="intro-subtitle">Banco estructurado de 55 preguntas tecnicas de hardware, seguridad ESD, gestion termica, mantenimiento logico y almacenamiento.</p>
+        <p class="intro-subtitle">Banco estructurado de 55 preguntas tecnicas oficiales sin modificaciones ni invenciones.</p>
 
         <div class="info-box">
-          <div class="info-box-title">Instrucciones del Cuestionario</div>
+          <div class="info-box-title">Instrucciones y Dinamica</div>
           <ul class="info-list">
-            <li>Se seleccionan 30 preguntas aleatorias del banco oficial de 55.</li>
-            <li>Opciones distribuidas de forma aleatoria en cada pregunta.</li>
-            <li>Si te equivocas, tu eleccion se marcara en color rojo y se indicara en color verde la respuesta correcta.</li>
-            <li>Debajo de cada pregunta encontraras la explicacion tecnica oficial de la respuesta.</li>
-            <li>Al finalizar, se calculara tu nota total y podras revisar el desglose completo.</li>
+            <li>Cada cuestionario selecciona 30 preguntas del banco de 55.</li>
+            <li><strong>Rotacion inteligente anti-repeticion</strong>: En el siguiente intento se priorizan obligatoriamente las preguntas que no viste en el anterior, cubriendo el 100% de las 55 preguntas en 2 intentos.</li>
+            <li>Opciones A, B, C y D barajadas aleatoriamente en cada pregunta.</li>
+            <li>Si te equivocas, tu eleccion se resalta en <strong>color rojo</strong> y la opcion correcta en <strong>color verde</strong>.</li>
+            <li>Debajo encontraras la explicacion tecnica oficial de cada respuesta.</li>
+            <li>Dispones de un boton <strong>Reiniciar</strong> en la barra superior en cualquier momento.</li>
           </ul>
         </div>
 
@@ -54,7 +58,10 @@
     <section id="screenQuiz" class="view-screen">
       <div class="card">
         <div class="question-meta">
-          <span id="questionModule" class="module-pill">Modulo 1</span>
+          <div class="meta-tags">
+            <span id="questionModule" class="module-pill">Modulo 1</span>
+            <span id="questionIdBadge" class="id-pill">Banco Oficial #1</span>
+          </div>
           <span id="questionCounter" class="question-counter">Pregunta 1 de 30</span>
         </div>
 
@@ -101,9 +108,21 @@
           </div>
         </div>
 
+        <!-- Cobertura del banco total -->
+        <div class="bank-coverage-box">
+          <div class="bank-coverage-title">Cobertura del Banco de 55 Preguntas</div>
+          <div id="bankCoverageText" class="bank-coverage-text">Has completado 30 de 55 preguntas.</div>
+          <div class="bank-coverage-bar-track">
+            <div id="bankCoverageBar" class="bank-coverage-bar-fill"></div>
+          </div>
+        </div>
+
         <div class="action-area">
           <button id="btnRestartQuiz" class="btn btn-primary" type="button">
-            Nuevo Intento (30 Preguntas Aleatorias)
+            Nuevo Intento (Priorizar Preguntas No Vistas)
+          </button>
+          <button id="btnResetBank" class="btn btn-secondary" type="button">
+            Reiniciar Ciclo del Banco (Ver Todas Desde Cero)
           </button>
         </div>
 

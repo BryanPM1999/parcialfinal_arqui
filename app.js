@@ -1,6 +1,7 @@
 // ==========================================================================
 // LOGICA DE LA APLICACION DEL CUESTIONARIO
-// Seleccion aleatoria de 30 preguntas del banco de 55.
+// Seleccion aleatoria de 30 preguntas con rotacion inteligente anti-repeticion.
+// Prioriza automaticamente las preguntas no vistas del banco de 55.
 // Evaluacion inmediata con colores de alto contraste:
 // Rojo para seleccion incorrecta, Verde para la correcta.
 // Explicacion tecnica oficial en cada pregunta.
@@ -12,13 +13,41 @@
   'use strict';
 
   const TOTAL_QUESTIONS_PER_QUIZ = 30;
+  const STORAGE_KEY_SEEN = 'mantenimiento_quiz_seen_ids_v1';
+
+  // Obtener IDs vistos almacenados en el navegador
+  function loadSeenIds() {
+    try {
+      const data = localStorage.getItem(STORAGE_KEY_SEEN);
+      if (data) {
+        const parsed = JSON.parse(data);
+        if (Array.isArray(parsed)) {
+          return new Set(parsed);
+        }
+      }
+    } catch (e) {
+      // Ignorar fallo de almacenamiento si esta desactivado
+    }
+    return new Set();
+  }
+
+  // Guardar IDs vistos en el almacenamiento del navegador
+  function saveSeenIds(seenSet) {
+    try {
+      const arr = Array.from(seenSet);
+      localStorage.setItem(STORAGE_KEY_SEEN, JSON.stringify(arr));
+    } catch (e) {
+      // Ignorar fallo de almacenamiento
+    }
+  }
 
   // Estado de la aplicacion
   const state = {
+    seenQuestionIds: loadSeenIds(),
     selectedQuestions: [],
     currentIndex: 0,
     score: 0,
-    answersLog: [], // Registro de respuestas para la revision final
+    answersLog: [],
     currentAnswered: false,
     activeFilter: 'all'
   };
@@ -29,11 +58,13 @@
     screenQuiz: document.getElementById('screenQuiz'),
     screenResults: document.getElementById('screenResults'),
 
+    btnHeaderRestart: document.getElementById('btnHeaderRestart'),
     headerQuestionCounter: document.getElementById('headerQuestionCounter'),
     headerScoreCounter: document.getElementById('headerScoreCounter'),
     progressBar: document.getElementById('progressBar'),
 
     questionModule: document.getElementById('questionModule'),
+    questionIdBadge: document.getElementById('questionIdBadge'),
     questionCounter: document.getElementById('questionCounter'),
     questionText: document.getElementById('questionText'),
     optionsContainer: document.getElementById('optionsContainer'),
@@ -43,12 +74,16 @@
 
     btnStartQuiz: document.getElementById('btnStartQuiz'),
     btnRestartQuiz: document.getElementById('btnRestartQuiz'),
+    btnResetBank: document.getElementById('btnResetBank'),
 
     finalScoreNumber: document.getElementById('finalScoreNumber'),
     finalScorePercent: document.getElementById('finalScorePercent'),
     finalScoreScaleTen: document.getElementById('finalScoreScaleTen'),
     statCorrectCount: document.getElementById('statCorrectCount'),
     statIncorrectCount: document.getElementById('statIncorrectCount'),
+
+    bankCoverageText: document.getElementById('bankCoverageText'),
+    bankCoverageBar: document.getElementById('bankCoverageBar'),
 
     filterButtons: document.querySelectorAll('.filter-btn'),
     filterIncorrectBtn: document.getElementById('filterIncorrectBtn'),
@@ -68,13 +103,67 @@
     return copy;
   }
 
+  // Limpiar texto de pregunta removiendo numeracion prefijada (ej: "1. ¿Qué es..." -> "¿Qué es...")
+  function cleanQuestionString(str) {
+    if (!str) return '';
+    return str.replace(/^\d+[\.\)]\s*/, '').trim();
+  }
+
   // Cambiar pantalla activa
   function showScreen(screen) {
     elements.screenIntro.classList.remove('active');
     elements.screenQuiz.classList.remove('active');
     elements.screenResults.classList.remove('active');
     screen.classList.add('active');
+
+    if (screen === elements.screenQuiz) {
+      elements.btnHeaderRestart.style.display = 'inline-block';
+    } else {
+      elements.btnHeaderRestart.style.display = 'none';
+    }
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // Seleccionar 30 preguntas con rotacion inteligente garantizada
+  function pickThirtyQuestions() {
+    const totalBank = QUESTIONS_DATA.length; // 55 preguntas
+    const seenSet = state.seenQuestionIds;
+
+    // 1. Filtrar preguntas que aun no se han visto en esta sesion/ciclo
+    const unseen = QUESTIONS_DATA.filter((q) => !seenSet.has(q.id));
+
+    let chosenPool = [];
+
+    if (unseen.length >= TOTAL_QUESTIONS_PER_QUIZ) {
+      // Caso 1: Hay 30 o mas preguntas nunca vistas
+      const shuffledUnseen = shuffleArray(unseen);
+      chosenPool = shuffledUnseen.slice(0, TOTAL_QUESTIONS_PER_QUIZ);
+      chosenPool.forEach((q) => seenSet.add(q.id));
+    } else {
+      // Caso 2: Hay menos de 30 no vistas (ej: quedan las 25 del segundo intento)
+      // Tomamos OBLIGATORIAMENTE todas las no vistas
+      chosenPool = [...unseen];
+      chosenPool.forEach((q) => seenSet.add(q.id));
+
+      // Completamos las faltantes (ej: 5 preguntas) con preguntas ya vistas, barajadas
+      const needed = TOTAL_QUESTIONS_PER_QUIZ - chosenPool.length;
+      const seenCandidates = QUESTIONS_DATA.filter((q) => !unseen.some((u) => u.id === q.id));
+      const shuffledSeen = shuffleArray(seenCandidates);
+      const fillers = shuffledSeen.slice(0, needed);
+
+      chosenPool = chosenPool.concat(fillers);
+
+      // Si ya cubrimos las 55 preguntas, reiniciamos el ciclo para futuras rondas
+      state.seenQuestionIds.clear();
+      chosenPool.forEach((q) => state.seenQuestionIds.add(q.id));
+    }
+
+    // Guardar estado actualizado en localStorage
+    saveSeenIds(state.seenQuestionIds);
+
+    // Barajar finalmente las 30 preguntas para que los nuevos no salgan siempre en bloque al inicio
+    return shuffleArray(chosenPool);
   }
 
   // Inicializar nuevo intento de cuestionario
@@ -84,10 +173,7 @@
       return;
     }
 
-    // Seleccionar 30 preguntas aleatorias de las 55 del archivo
-    const shuffledBank = shuffleArray(QUESTIONS_DATA);
-    const count = Math.min(TOTAL_QUESTIONS_PER_QUIZ, shuffledBank.length);
-    const chosen = shuffledBank.slice(0, count);
+    const chosen = pickThirtyQuestions();
 
     // Preparar opciones mezcladas para cada pregunta
     state.selectedQuestions = chosen.map((q) => {
@@ -98,7 +184,8 @@
       return {
         id: q.id,
         modulo: q.modulo,
-        pregunta: q.pregunta,
+        preguntaOriginal: q.pregunta,
+        preguntaLimpia: cleanQuestionString(q.pregunta),
         respuestaCorrecta: q.respuestaCorrecta,
         explicacion: q.explicacion,
         shuffledOptions: shuffleArray(allOptions)
@@ -129,12 +216,13 @@
     elements.headerQuestionCounter.textContent = 'Pregunta ' + questionNumber + ' de ' + total;
     elements.questionCounter.textContent = 'Pregunta ' + questionNumber + ' de ' + total;
     elements.questionModule.textContent = current.modulo;
+    elements.questionIdBadge.textContent = 'Banco Oficial #' + current.id;
 
     const progressPercent = ((state.currentIndex) / total) * 100;
     elements.progressBar.style.width = progressPercent + '%';
 
-    // Texto de la pregunta
-    elements.questionText.textContent = current.pregunta;
+    // Texto limpio de la pregunta sin prefijo redundante
+    elements.questionText.textContent = current.preguntaLimpia;
 
     // Ocultar explicacion y boton siguiente
     elements.explanationBox.classList.remove('active');
@@ -188,8 +276,9 @@
     // Registrar respuesta para el informe final
     state.answersLog.push({
       questionNumber: state.currentIndex + 1,
+      bankId: current.id,
       modulo: current.modulo,
-      pregunta: current.pregunta,
+      pregunta: current.preguntaLimpia,
       selectedAnswer: selectedOption.text,
       correctAnswer: current.respuestaCorrecta,
       isCorrect: isCorrect,
@@ -259,6 +348,7 @@
 
     elements.progressBar.style.width = '100%';
     elements.headerQuestionCounter.textContent = 'Evaluacion Finalizada';
+    elements.btnHeaderRestart.style.display = 'none';
 
     elements.finalScoreNumber.textContent = correct;
     elements.finalScorePercent.textContent = percentage + '% de efectividad';
@@ -266,6 +356,14 @@
 
     elements.statCorrectCount.textContent = correct;
     elements.statIncorrectCount.textContent = incorrect;
+
+    // Actualizar indicador de cobertura del banco de 55
+    const totalBank = QUESTIONS_DATA.length;
+    const seenCount = state.seenQuestionIds.size;
+    const coveragePercent = Math.min(100, Math.round((seenCount / totalBank) * 100));
+
+    elements.bankCoverageText.textContent = 'Has practicado ' + seenCount + ' de las ' + totalBank + ' preguntas del banco oficial (' + coveragePercent + '%).';
+    elements.bankCoverageBar.style.width = coveragePercent + '%';
 
     elements.filterIncorrectBtn.textContent = 'Solo Incorrectas (' + incorrect + ')';
     elements.filterCorrectBtn.textContent = 'Solo Correctas (' + correct + ')';
@@ -314,7 +412,7 @@
 
       card.innerHTML = `
         <div class="review-item-header">
-          <span class="review-item-num">Pregunta ${item.questionNumber} - ${escapeHtml(item.modulo)}</span>
+          <span class="review-item-num">Pregunta ${item.questionNumber} - [Banco #${item.bankId}] - ${escapeHtml(item.modulo)}</span>
           ${statusBadge}
         </div>
         <div class="review-question">${escapeHtml(item.pregunta)}</div>
@@ -331,6 +429,22 @@
     });
   }
 
+  // Reiniciar ciclo completo del banco
+  function resetEntireBankCycle() {
+    state.seenQuestionIds.clear();
+    saveSeenIds(state.seenQuestionIds);
+    initQuiz();
+  }
+
+  // Manejar click en boton reiniciar superior
+  function handleHeaderRestart() {
+    if (state.currentIndex > 0) {
+      const confirmRestart = confirm('¿Deseas reiniciar el cuestionario? Se barajará un nuevo conjunto de 30 preguntas priorizando las que aún no has visto.');
+      if (!confirmRestart) return;
+    }
+    initQuiz();
+  }
+
   // Utilidad para sanitizar texto HTML
   function escapeHtml(str) {
     if (!str) return '';
@@ -345,6 +459,8 @@
   // Event Listeners
   elements.btnStartQuiz.addEventListener('click', initQuiz);
   elements.btnRestartQuiz.addEventListener('click', initQuiz);
+  elements.btnResetBank.addEventListener('click', resetEntireBankCycle);
+  elements.btnHeaderRestart.addEventListener('click', handleHeaderRestart);
   elements.btnNextQuestion.addEventListener('click', handleNextQuestion);
 
   elements.filterButtons.forEach((btn) => {
