@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="Cuestionario interactivo de Mantenimiento Preventivo en Equipos Informaticos - 30 preguntas aleatorias con retroalimentacion inmediata y explicacion detallada.">
+  <title>Cuestionario: Mantenimiento Preventivo</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Encabezado superior fijo para dispositivos moviles y escritorio -->
+  <header class="top-header">
+    <div class="header-inner">
+      <div class="brand-title">Mantenimiento Preventivo</div>
+      <div class="header-status">
+        <span id="headerQuestionCounter" class="status-badge">30 Preguntas</span>
+        <span id="headerScoreCounter" class="status-badge" style="display: none;">0 Aciertos</span>
+      </div>
+    </div>
+    <div class="progress-track" aria-hidden="true">
+      <div id="progressBar" class="progress-bar"></div>
+    </div>
+  </header>
+
+  <!-- Contenedor principal de la aplicacion -->
+  <main class="app-container">
+
+    <!-- PANTALLA 1: BIENVENIDA / INICIO -->
+    <section id="screenIntro" class="view-screen active">
+      <div class="card">
+        <h1 class="intro-title">Evaluacion de Mantenimiento Preventivo</h1>
+        <p class="intro-subtitle">Banco estructurado de 55 preguntas tecnicas de hardware, seguridad ESD, gestion termica, mantenimiento logico y almacenamiento.</p>
+
+        <div class="info-box">
+          <div class="info-box-title">Instrucciones del Cuestionario</div>
+          <ul class="info-list">
+            <li>Se seleccionan 30 preguntas aleatorias del banco oficial de 55.</li>
+            <li>Opciones distribuidas de forma aleatoria en cada pregunta.</li>
+            <li>Si te equivocas, tu eleccion se marcara en color rojo y se indicara en color verde la respuesta correcta.</li>
+            <li>Debajo de cada pregunta encontraras la explicacion tecnica oficial de la respuesta.</li>
+            <li>Al finalizar, se calculara tu nota total y podras revisar el desglose completo.</li>
+          </ul>
+        </div>
+
+        <button id="btnStartQuiz" class="btn btn-primary" type="button">
+          Iniciar Cuestionario (30 Preguntas)
+        </button>
+      </div>
+    </section>
+
+    <!-- PANTALLA 2: PREGUNTA ACTIVA -->
+    <section id="screenQuiz" class="view-screen">
+      <div class="card">
+        <div class="question-meta">
+          <span id="questionModule" class="module-pill">Modulo 1</span>
+          <span id="questionCounter" class="question-counter">Pregunta 1 de 30</span>
+        </div>
+
+        <h2 id="questionText" class="question-text">Cargando pregunta...</h2>
+
+        <div id="optionsContainer" class="options-list" role="radiogroup" aria-label="Opciones de respuesta">
+          <!-- Botones de opcion generados dinamicamente -->
+        </div>
+
+        <!-- Explicacion tecnica detallada -->
+        <div id="explanationBox" class="explanation-card" role="region" aria-live="polite">
+          <div class="explanation-label">Explicacion Tecnica Oficial</div>
+          <div id="explanationText" class="explanation-content"></div>
+        </div>
+
+        <div class="action-area">
+          <button id="btnNextQuestion" class="btn btn-primary" type="button" style="display: none;">
+            Siguiente Pregunta
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANTALLA 3: RESULTADOS Y NOTA FINAL -->
+    <section id="screenResults" class="view-screen">
+      <div class="card results-card">
+        <div class="results-header">Resultado de la Evaluacion</div>
+        
+        <div class="final-score-display">
+          <div id="finalScoreNumber" class="final-score-number">0</div>
+          <div class="final-score-total">de 30 preguntas correctas</div>
+          <div id="finalScorePercent" class="final-score-percent">0% de efectividad</div>
+          <div id="finalScoreScaleTen" class="score-scale-ten">Nota: 0.0 / 10</div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-item correct-stat">
+            <div class="stat-label">Correctas</div>
+            <div id="statCorrectCount" class="stat-value">0</div>
+          </div>
+          <div class="stat-item incorrect-stat">
+            <div class="stat-label">Incorrectas</div>
+            <div id="statIncorrectCount" class="stat-value">0</div>
+          </div>
+        </div>
+
+        <div class="action-area">
+          <button id="btnRestartQuiz" class="btn btn-primary" type="button">
+            Nuevo Intento (30 Preguntas Aleatorias)
+          </button>
+        </div>
+
+        <!-- Seccion de revision detallada -->
+        <div class="review-section">
+          <h3 class="review-title">Revision Detallada de Respuestas</h3>
+          
+          <div class="review-filters">
+            <button class="filter-btn active" data-filter="all" type="button">Todas (30)</button>
+            <button id="filterIncorrectBtn" class="filter-btn" data-filter="incorrect" type="button">Solo Incorrectas (0)</button>
+            <button id="filterCorrectBtn" class="filter-btn" data-filter="correct" type="button">Solo Correctas (0)</button>
+          </div>
+
+          <div id="reviewListContainer">
+            <!-- Lista de revision generada dinamicamente -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
