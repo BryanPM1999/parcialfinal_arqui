@@ -1,7 +1,8 @@
 // ==========================================================================
-// LOGICA DE LA APLICACION DEL CUESTIONARIO
+// LOGICA DE LA APLICACION CON DOS CUESTIONARIOS SEPARADOS:
+// 1. Cuestionario parcial final (60 preguntas nuevas)
+// 2. Laboratorio (no estudiar) (55 preguntas anteriores)
 // Seleccion aleatoria de 30 preguntas con rotacion inteligente anti-repeticion.
-// Prioriza automaticamente las preguntas no vistas del banco de 55.
 // Evaluacion inmediata con colores de alto contraste:
 // Rojo para seleccion incorrecta, Verde para la correcta.
 // Explicacion tecnica oficial en cada pregunta.
@@ -13,12 +14,33 @@
   'use strict';
 
   const TOTAL_QUESTIONS_PER_QUIZ = 30;
-  const STORAGE_KEY_SEEN = 'mantenimiento_quiz_seen_ids_v1';
 
-  // Obtener IDs vistos almacenados en el navegador
-  function loadSeenIds() {
+  // Definicion de ambos bancos completamente separados
+  const QUIZ_CONFIGS = {
+    final: {
+      key: 'final',
+      title: 'Cuestionario parcial final',
+      storageKey: 'arqui_parcial_final_seen_ids_v1',
+      isLab: false,
+      getData: function () {
+        return typeof FINAL_QUESTIONS_DATA !== 'undefined' ? FINAL_QUESTIONS_DATA : [];
+      }
+    },
+    lab: {
+      key: 'lab',
+      title: 'Laboratorio (no estudiar)',
+      storageKey: 'mantenimiento_quiz_seen_ids_v1',
+      isLab: true,
+      getData: function () {
+        return typeof QUESTIONS_DATA !== 'undefined' ? QUESTIONS_DATA : [];
+      }
+    }
+  };
+
+  // Obtener IDs vistos almacenados en el navegador para un cuestionario especifico
+  function loadSeenIds(storageKey) {
     try {
-      const data = localStorage.getItem(STORAGE_KEY_SEEN);
+      const data = localStorage.getItem(storageKey);
       if (data) {
         const parsed = JSON.parse(data);
         if (Array.isArray(parsed)) {
@@ -32,10 +54,10 @@
   }
 
   // Guardar IDs vistos en el almacenamiento del navegador
-  function saveSeenIds(seenSet) {
+  function saveSeenIds(storageKey, seenSet) {
     try {
       const arr = Array.from(seenSet);
-      localStorage.setItem(STORAGE_KEY_SEEN, JSON.stringify(arr));
+      localStorage.setItem(storageKey, JSON.stringify(arr));
     } catch (e) {
       // Ignorar fallo de almacenamiento
     }
@@ -43,7 +65,11 @@
 
   // Estado de la aplicacion
   const state = {
-    seenQuestionIds: loadSeenIds(),
+    activeQuizKey: 'final',
+    seenByQuiz: {
+      final: loadSeenIds(QUIZ_CONFIGS.final.storageKey),
+      lab: loadSeenIds(QUIZ_CONFIGS.lab.storageKey)
+    },
     selectedQuestions: [],
     currentIndex: 0,
     score: 0,
@@ -58,11 +84,19 @@
     screenQuiz: document.getElementById('screenQuiz'),
     screenResults: document.getElementById('screenResults'),
 
+    headerBrandTitle: document.getElementById('headerBrandTitle'),
+    btnHeaderMenu: document.getElementById('btnHeaderMenu'),
     btnHeaderRestart: document.getElementById('btnHeaderRestart'),
     headerQuestionCounter: document.getElementById('headerQuestionCounter'),
     headerScoreCounter: document.getElementById('headerScoreCounter'),
     progressBar: document.getElementById('progressBar'),
 
+    finalCoveragePreview: document.getElementById('finalCoveragePreview'),
+    labCoveragePreview: document.getElementById('labCoveragePreview'),
+    btnStartFinalQuiz: document.getElementById('btnStartFinalQuiz'),
+    btnStartLabQuiz: document.getElementById('btnStartLabQuiz'),
+
+    activeQuizBanner: document.getElementById('activeQuizBanner'),
     questionModule: document.getElementById('questionModule'),
     questionIdBadge: document.getElementById('questionIdBadge'),
     questionCounter: document.getElementById('questionCounter'),
@@ -72,9 +106,10 @@
     explanationText: document.getElementById('explanationText'),
     btnNextQuestion: document.getElementById('btnNextQuestion'),
 
-    btnStartQuiz: document.getElementById('btnStartQuiz'),
+    resultsQuizTitle: document.getElementById('resultsQuizTitle'),
     btnRestartQuiz: document.getElementById('btnRestartQuiz'),
     btnResetBank: document.getElementById('btnResetBank'),
+    btnBackToMenu: document.getElementById('btnBackToMenu'),
 
     finalScoreNumber: document.getElementById('finalScoreNumber'),
     finalScorePercent: document.getElementById('finalScorePercent'),
@@ -82,6 +117,7 @@
     statCorrectCount: document.getElementById('statCorrectCount'),
     statIncorrectCount: document.getElementById('statIncorrectCount'),
 
+    bankCoverageTitle: document.getElementById('bankCoverageTitle'),
     bankCoverageText: document.getElementById('bankCoverageText'),
     bankCoverageBar: document.getElementById('bankCoverageBar'),
 
@@ -90,6 +126,14 @@
     filterCorrectBtn: document.getElementById('filterCorrectBtn'),
     reviewListContainer: document.getElementById('reviewListContainer')
   };
+
+  function getActiveConfig() {
+    return QUIZ_CONFIGS[state.activeQuizKey];
+  }
+
+  function getActiveSeenSet() {
+    return state.seenByQuiz[state.activeQuizKey];
+  }
 
   // Algoritmo Fisher-Yates para mezcla aleatoria
   function shuffleArray(arr) {
@@ -103,10 +147,21 @@
     return copy;
   }
 
-  // Limpiar texto de pregunta removiendo numeracion prefijada (ej: "1. ¿Qué es..." -> "¿Qué es...")
+  // Limpiar texto de pregunta removiendo numeracion prefijada
   function cleanQuestionString(str) {
     if (!str) return '';
     return str.replace(/^\d+[\.\)]\s*/, '').trim();
+  }
+
+  // Actualizar vista previa de avance en la pantalla inicial
+  function updateIntroPreviews() {
+    const finalTotal = QUIZ_CONFIGS.final.getData().length;
+    const finalSeen = state.seenByQuiz.final.size;
+    elements.finalCoveragePreview.textContent = 'Progreso en este banco: ' + finalSeen + ' de ' + finalTotal + ' preguntas vistas.';
+
+    const labTotal = QUIZ_CONFIGS.lab.getData().length;
+    const labSeen = state.seenByQuiz.lab.size;
+    elements.labCoveragePreview.textContent = 'Progreso en este banco: ' + labSeen + ' de ' + labTotal + ' preguntas vistas.';
   }
 
   // Cambiar pantalla activa
@@ -116,66 +171,71 @@
     elements.screenResults.classList.remove('active');
     screen.classList.add('active');
 
-    if (screen === elements.screenQuiz) {
+    if (screen === elements.screenIntro) {
+      elements.headerBrandTitle.textContent = 'Cuestionarios de Estudio';
+      elements.btnHeaderMenu.style.display = 'none';
+      elements.btnHeaderRestart.style.display = 'none';
+      elements.headerScoreCounter.style.display = 'none';
+      elements.headerQuestionCounter.textContent = '2 Bancos';
+      elements.progressBar.style.width = '0%';
+      updateIntroPreviews();
+    } else if (screen === elements.screenQuiz) {
+      elements.btnHeaderMenu.style.display = 'inline-block';
       elements.btnHeaderRestart.style.display = 'inline-block';
     } else {
+      elements.btnHeaderMenu.style.display = 'inline-block';
       elements.btnHeaderRestart.style.display = 'none';
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  // Seleccionar 30 preguntas con rotacion inteligente garantizada
-  function pickThirtyQuestions() {
-    const totalBank = QUESTIONS_DATA.length; // 55 preguntas
-    const seenSet = state.seenQuestionIds;
+  // Seleccionar 30 preguntas con rotacion inteligente garantizada para el banco activo
+  function pickThirtyQuestions(bankData, storageKey, seenSet) {
+    let unseen = bankData.filter((q) => !seenSet.has(q.id));
 
-    // 1. Filtrar preguntas que aun no se han visto en esta sesion/ciclo
-    const unseen = QUESTIONS_DATA.filter((q) => !seenSet.has(q.id));
+    // Si ya se cubrio el 100% del banco en rondas previas, iniciar un ciclo nuevo
+    if (unseen.length === 0) {
+      seenSet.clear();
+      unseen = [...bankData];
+    }
 
     let chosenPool = [];
 
     if (unseen.length >= TOTAL_QUESTIONS_PER_QUIZ) {
-      // Caso 1: Hay 30 o mas preguntas nunca vistas
       const shuffledUnseen = shuffleArray(unseen);
       chosenPool = shuffledUnseen.slice(0, TOTAL_QUESTIONS_PER_QUIZ);
       chosenPool.forEach((q) => seenSet.add(q.id));
     } else {
-      // Caso 2: Hay menos de 30 no vistas (ej: quedan las 25 del segundo intento)
-      // Tomamos OBLIGATORIAMENTE todas las no vistas
       chosenPool = [...unseen];
-      chosenPool.forEach((q) => seenSet.add(q.id));
-
-      // Completamos las faltantes (ej: 5 preguntas) con preguntas ya vistas, barajadas
       const needed = TOTAL_QUESTIONS_PER_QUIZ - chosenPool.length;
-      const seenCandidates = QUESTIONS_DATA.filter((q) => !unseen.some((u) => u.id === q.id));
+      const seenCandidates = bankData.filter((q) => !unseen.some((u) => u.id === q.id));
       const shuffledSeen = shuffleArray(seenCandidates);
-      const fillers = shuffledSeen.slice(0, needed);
-
-      chosenPool = chosenPool.concat(fillers);
-
-      // Si ya cubrimos las 55 preguntas, reiniciamos el ciclo para futuras rondas
-      state.seenQuestionIds.clear();
-      chosenPool.forEach((q) => state.seenQuestionIds.add(q.id));
+      chosenPool = chosenPool.concat(shuffledSeen.slice(0, needed));
+      chosenPool.forEach((q) => seenSet.add(q.id));
     }
 
-    // Guardar estado actualizado en localStorage
-    saveSeenIds(state.seenQuestionIds);
-
-    // Barajar finalmente las 30 preguntas para que los nuevos no salgan siempre en bloque al inicio
+    saveSeenIds(storageKey, seenSet);
     return shuffleArray(chosenPool);
   }
 
-  // Inicializar nuevo intento de cuestionario
-  function initQuiz() {
-    if (!Array.isArray(QUESTIONS_DATA) || QUESTIONS_DATA.length === 0) {
+  // Inicializar nuevo intento para el cuestionario elegido
+  function initQuiz(quizKey) {
+    if (quizKey && QUIZ_CONFIGS[quizKey]) {
+      state.activeQuizKey = quizKey;
+    }
+
+    const config = getActiveConfig();
+    const bankData = config.getData();
+
+    if (!Array.isArray(bankData) || bankData.length === 0) {
       alert('Error: No se pudo cargar el banco de preguntas.');
       return;
     }
 
-    const chosen = pickThirtyQuestions();
+    const seenSet = getActiveSeenSet();
+    const chosen = pickThirtyQuestions(bankData, config.storageKey, seenSet);
 
-    // Preparar opciones mezcladas para cada pregunta
     state.selectedQuestions = chosen.map((q) => {
       const allOptions = [
         { text: q.respuestaCorrecta, isCorrect: true },
@@ -198,6 +258,10 @@
     state.currentAnswered = false;
     state.activeFilter = 'all';
 
+    elements.headerBrandTitle.textContent = config.title;
+    elements.activeQuizBanner.textContent = config.title;
+    elements.activeQuizBanner.classList.toggle('is-lab', config.isLab);
+
     elements.headerScoreCounter.style.display = 'inline-block';
     elements.headerScoreCounter.textContent = '0 Aciertos';
 
@@ -212,24 +276,20 @@
     const total = state.selectedQuestions.length;
     const questionNumber = state.currentIndex + 1;
 
-    // Actualizar encabezados y progreso
     elements.headerQuestionCounter.textContent = 'Pregunta ' + questionNumber + ' de ' + total;
     elements.questionCounter.textContent = 'Pregunta ' + questionNumber + ' de ' + total;
     elements.questionModule.textContent = current.modulo;
     elements.questionIdBadge.textContent = 'Banco Oficial #' + current.id;
 
-    const progressPercent = ((state.currentIndex) / total) * 100;
+    const progressPercent = (state.currentIndex / total) * 100;
     elements.progressBar.style.width = progressPercent + '%';
 
-    // Texto limpio de la pregunta sin prefijo redundante
     elements.questionText.textContent = current.preguntaLimpia;
 
-    // Ocultar explicacion y boton siguiente
     elements.explanationBox.classList.remove('active');
     elements.explanationText.textContent = '';
     elements.btnNextQuestion.style.display = 'none';
 
-    // Generar botones de opciones (A, B, C, D)
     elements.optionsContainer.innerHTML = '';
     const letters = ['A', 'B', 'C', 'D'];
 
@@ -250,7 +310,7 @@
       `;
 
       btn.addEventListener('click', function () {
-        handleOptionSelect(index, btn);
+        handleOptionSelect(index);
       });
 
       elements.optionsContainer.appendChild(btn);
@@ -258,7 +318,7 @@
   }
 
   // Manejar seleccion de opcion por parte del usuario
-  function handleOptionSelect(selectedIndex, selectedBtn) {
+  function handleOptionSelect(selectedIndex) {
     if (state.currentAnswered) return;
     state.currentAnswered = true;
 
@@ -270,10 +330,8 @@
       state.score++;
     }
 
-    // Actualizar contador del encabezado
     elements.headerScoreCounter.textContent = state.score + ' Acierto' + (state.score === 1 ? '' : 's');
 
-    // Registrar respuesta para el informe final
     state.answersLog.push({
       questionNumber: state.currentIndex + 1,
       bankId: current.id,
@@ -285,7 +343,6 @@
       explicacion: current.explicacion
     });
 
-    // Deshabilitar todos los botones y aplicar estilos de alto contraste
     const optionButtons = elements.optionsContainer.querySelectorAll('.option-btn');
 
     optionButtons.forEach((btn, index) => {
@@ -294,26 +351,21 @@
       const badge = btn.querySelector('.option-badge');
 
       if (opt.isCorrect) {
-        // La respuesta correcta siempre se marca en VERDE
         btn.classList.add('state-correct');
         badge.textContent = 'Respuesta Correcta';
         btn.setAttribute('aria-checked', 'true');
       } else if (index === selectedIndex && !isCorrect) {
-        // La seleccionada incorrecta se marca en ROJO
         btn.classList.add('state-incorrect');
         badge.textContent = 'Tu Seleccion (Incorrecta)';
         btn.setAttribute('aria-checked', 'true');
       } else {
-        // Las demas incorrectas no elegidas se atenúan
         btn.classList.add('state-dimmed');
       }
     });
 
-    // Mostrar explicacion tecnica abajo
     elements.explanationText.textContent = current.explicacion;
     elements.explanationBox.classList.add('active');
 
-    // Configurar boton siguiente
     if (state.currentIndex + 1 < state.selectedQuestions.length) {
       elements.btnNextQuestion.textContent = 'Siguiente Pregunta';
     } else {
@@ -321,7 +373,6 @@
     }
     elements.btnNextQuestion.style.display = 'block';
 
-    // Desplazar suavemente hacia la explicacion en pantallas moviles
     setTimeout(() => {
       elements.explanationBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }, 120);
@@ -340,6 +391,10 @@
 
   // Mostrar pantalla de resultados y nota
   function showResults() {
+    const config = getActiveConfig();
+    const bankData = config.getData();
+    const seenSet = getActiveSeenSet();
+
     const total = state.selectedQuestions.length;
     const correct = state.score;
     const incorrect = total - correct;
@@ -348,7 +403,7 @@
 
     elements.progressBar.style.width = '100%';
     elements.headerQuestionCounter.textContent = 'Evaluacion Finalizada';
-    elements.btnHeaderRestart.style.display = 'none';
+    elements.resultsQuizTitle.textContent = 'Resultado: ' + config.title;
 
     elements.finalScoreNumber.textContent = correct;
     elements.finalScorePercent.textContent = percentage + '% de efectividad';
@@ -357,16 +412,20 @@
     elements.statCorrectCount.textContent = correct;
     elements.statIncorrectCount.textContent = incorrect;
 
-    // Actualizar indicador de cobertura del banco de 55
-    const totalBank = QUESTIONS_DATA.length;
-    const seenCount = state.seenQuestionIds.size;
+    const totalBank = bankData.length;
+    const seenCount = seenSet.size;
     const coveragePercent = Math.min(100, Math.round((seenCount / totalBank) * 100));
 
-    elements.bankCoverageText.textContent = 'Has practicado ' + seenCount + ' de las ' + totalBank + ' preguntas del banco oficial (' + coveragePercent + '%).';
+    elements.bankCoverageTitle.textContent = 'Cobertura de ' + config.title + ' (' + totalBank + ' Preguntas)';
+    elements.bankCoverageText.textContent = 'Has practicado ' + seenCount + ' de las ' + totalBank + ' preguntas de este banco (' + coveragePercent + '%).';
     elements.bankCoverageBar.style.width = coveragePercent + '%';
 
     elements.filterIncorrectBtn.textContent = 'Solo Incorrectas (' + incorrect + ')';
     elements.filterCorrectBtn.textContent = 'Solo Correctas (' + correct + ')';
+
+    elements.filterButtons.forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-filter') === 'all');
+    });
 
     renderReviewList('all');
     showScreen(elements.screenResults);
@@ -429,20 +488,31 @@
     });
   }
 
-  // Reiniciar ciclo completo del banco
-  function resetEntireBankCycle() {
-    state.seenQuestionIds.clear();
-    saveSeenIds(state.seenQuestionIds);
-    initQuiz();
+  // Reiniciar ciclo completo del banco activo
+  function resetActiveBankCycle() {
+    const config = getActiveConfig();
+    const seenSet = getActiveSeenSet();
+    seenSet.clear();
+    saveSeenIds(config.storageKey, seenSet);
+    initQuiz(state.activeQuizKey);
   }
 
   // Manejar click en boton reiniciar superior
   function handleHeaderRestart() {
     if (state.currentIndex > 0) {
-      const confirmRestart = confirm('¿Deseas reiniciar el cuestionario? Se barajará un nuevo conjunto de 30 preguntas priorizando las que aún no has visto.');
+      const confirmRestart = confirm('¿Deseas reiniciar este cuestionario? Se seleccionara un nuevo conjunto de 30 preguntas priorizando las que aun no has visto.');
       if (!confirmRestart) return;
     }
-    initQuiz();
+    initQuiz(state.activeQuizKey);
+  }
+
+  // Volver al menu de seleccion de cuestionarios
+  function handleBackToMenu() {
+    if (elements.screenQuiz.classList.contains('active') && state.currentIndex > 0) {
+      const confirmLeave = confirm('¿Deseas salir del cuestionario actual y volver a la seleccion de cuestionarios?');
+      if (!confirmLeave) return;
+    }
+    showScreen(elements.screenIntro);
   }
 
   // Utilidad para sanitizar texto HTML
@@ -457,10 +527,19 @@
   }
 
   // Event Listeners
-  elements.btnStartQuiz.addEventListener('click', initQuiz);
-  elements.btnRestartQuiz.addEventListener('click', initQuiz);
-  elements.btnResetBank.addEventListener('click', resetEntireBankCycle);
+  elements.btnStartFinalQuiz.addEventListener('click', function () {
+    initQuiz('final');
+  });
+  elements.btnStartLabQuiz.addEventListener('click', function () {
+    initQuiz('lab');
+  });
+  elements.btnRestartQuiz.addEventListener('click', function () {
+    initQuiz(state.activeQuizKey);
+  });
+  elements.btnResetBank.addEventListener('click', resetActiveBankCycle);
   elements.btnHeaderRestart.addEventListener('click', handleHeaderRestart);
+  elements.btnHeaderMenu.addEventListener('click', handleBackToMenu);
+  elements.btnBackToMenu.addEventListener('click', handleBackToMenu);
   elements.btnNextQuestion.addEventListener('click', handleNextQuestion);
 
   elements.filterButtons.forEach((btn) => {
@@ -471,5 +550,8 @@
       renderReviewList(filter);
     });
   });
+
+  // Inicializar contadores de vista previa en portada
+  updateIntroPreviews();
 
 })();

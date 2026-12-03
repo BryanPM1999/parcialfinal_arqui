@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="description" content="Cuestionario interactivo de Mantenimiento Preventivo en Equipos Informaticos - 30 preguntas aleatorias con retroalimentacion inmediata y explicacion detallada.">
-  <title>Cuestionario: Mantenimiento Preventivo</title>
+  <meta name="description" content="Cuestionarios de Arquitectura de Computadoras: Cuestionario parcial final (60 preguntas) y Laboratorio (no estudiar) (55 preguntas).">
+  <title>Cuestionario parcial final - Arquitectura de Computadoras</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -13,8 +13,11 @@
   <!-- Encabezado superior fijo para dispositivos moviles y escritorio -->
   <header class="top-header">
     <div class="header-inner">
-      <div class="brand-title">Mantenimiento Preventivo</div>
+      <div id="headerBrandTitle" class="brand-title">Cuestionarios de Estudio</div>
       <div class="header-status">
+        <button id="btnHeaderMenu" class="header-restart-btn" type="button" style="display: none;" title="Volver a la seleccion de cuestionarios">
+          Inicio
+        </button>
         <button id="btnHeaderRestart" class="header-restart-btn" type="button" style="display: none;" title="Reiniciar con un nuevo conjunto de 30 preguntas">
           Reiniciar
         </button>
@@ -30,36 +33,63 @@
   <!-- Contenedor principal de la aplicacion -->
   <main class="app-container">
 
-    <!-- PANTALLA 1: BIENVENIDA / INICIO -->
+    <!-- PANTALLA 1: SELECCION DE CUESTIONARIO -->
     <section id="screenIntro" class="view-screen active">
       <div class="card">
-        <h1 class="intro-title">Evaluacion de Mantenimiento Preventivo</h1>
-        <p class="intro-subtitle">Banco estructurado de 55 preguntas tecnicas oficiales sin modificaciones ni invenciones.</p>
+        <h1 class="intro-title">Arquitectura de Computadoras</h1>
+        <p class="intro-subtitle">Selecciona el cuestionario que deseas responder. Ambos bancos estan completamente separados y utilizan 30 preguntas aleatorias por intento.</p>
 
-        <div class="info-box">
-          <div class="info-box-title">Instrucciones y Dinamica</div>
-          <ul class="info-list">
-            <li>Cada cuestionario selecciona 30 preguntas del banco de 55.</li>
-            <li><strong>Rotacion inteligente anti-repeticion</strong>: En el siguiente intento se priorizan obligatoriamente las preguntas que no viste en el anterior, cubriendo el 100% de las 55 preguntas en 2 intentos.</li>
-            <li>Opciones A, B, C y D barajadas aleatoriamente en cada pregunta.</li>
-            <li>Si te equivocas, tu eleccion se resalta en <strong>color rojo</strong> y la opcion correcta en <strong>color verde</strong>.</li>
-            <li>Debajo encontraras la explicacion tecnica oficial de cada respuesta.</li>
-            <li>Dispones de un boton <strong>Reiniciar</strong> en la barra superior en cualquier momento.</li>
-          </ul>
+        <!-- OPCION PRINCIPAL: CUESTIONARIO PARCIAL FINAL -->
+        <div class="quiz-selector-card primary-quiz-card">
+          <div class="quiz-selector-header">
+            <span class="quiz-tag tag-exam">Examen Final</span>
+            <span class="quiz-count-pill">60 Preguntas</span>
+          </div>
+          <h2 class="quiz-selector-title">Cuestionario parcial final</h2>
+          <p class="quiz-selector-desc">
+            Guia oficial de repaso (Bloques I, II y III): Tipos de Circuitos Integrados y Precauciones, Ensamble y Configuracion de Unidades de Disco y Tarjetas de Expansion, y Mantenimiento Correctivo y Diagnostico Tecnico.
+          </p>
+          <div id="finalCoveragePreview" class="quiz-preview-meta"></div>
+          <button id="btnStartFinalQuiz" class="btn btn-primary" type="button">
+            Iniciar Cuestionario parcial final (30 Preguntas)
+          </button>
         </div>
 
-        <button id="btnStartQuiz" class="btn btn-primary" type="button">
-          Iniciar Cuestionario (30 Preguntas)
-        </button>
+        <!-- OPCION SECUNDARIA: LABORATORIO (NO ESTUDIAR) -->
+        <div class="quiz-selector-card lab-quiz-card">
+          <div class="quiz-selector-header">
+            <span class="quiz-tag tag-lab">Practica Anterior</span>
+            <span class="quiz-count-pill">55 Preguntas</span>
+          </div>
+          <h2 class="quiz-selector-title">Laboratorio (no estudiar)</h2>
+          <p class="quiz-selector-desc">
+            Cuestionario anterior sobre Mantenimiento Preventivo en Equipos Informaticos (limpieza fisica, ESD, gestion termica y mantenimiento logico). Separado para no mezclarse con el examen final.
+          </p>
+          <div id="labCoveragePreview" class="quiz-preview-meta"></div>
+          <button id="btnStartLabQuiz" class="btn btn-secondary" type="button">
+            Abrir Laboratorio (no estudiar) (30 Preguntas)
+          </button>
+        </div>
+
+        <div class="info-box">
+          <div class="info-box-title">Reglas de Evaluacion</div>
+          <ul class="info-list">
+            <li>Cada intento selecciona <strong>30 preguntas aleatorias</strong> del cuestionario elegido, priorizando las que aun no has visto para cubrir todo el banco en 2 intentos.</li>
+            <li>Las opciones A, B, C y D cambian de orden en cada pregunta.</li>
+            <li>Si te equivocas, tu seleccion se marca en <strong>color rojo</strong> y la correcta en <strong>color verde</strong>.</li>
+            <li>Debajo aparece la explicacion tecnica oficial y al final obtienes tu nota.</li>
+          </ul>
+        </div>
       </div>
     </section>
 
     <!-- PANTALLA 2: PREGUNTA ACTIVA -->
     <section id="screenQuiz" class="view-screen">
       <div class="card">
+        <div id="activeQuizBanner" class="active-quiz-banner">Cuestionario parcial final</div>
         <div class="question-meta">
           <div class="meta-tags">
-            <span id="questionModule" class="module-pill">Modulo 1</span>
+            <span id="questionModule" class="module-pill">Bloque I</span>
             <span id="questionIdBadge" class="id-pill">Banco Oficial #1</span>
           </div>
           <span id="questionCounter" class="question-counter">Pregunta 1 de 30</span>
@@ -88,8 +118,8 @@
     <!-- PANTALLA 3: RESULTADOS Y NOTA FINAL -->
     <section id="screenResults" class="view-screen">
       <div class="card results-card">
-        <div class="results-header">Resultado de la Evaluacion</div>
-        
+        <div id="resultsQuizTitle" class="results-header">Resultado: Cuestionario parcial final</div>
+
         <div class="final-score-display">
           <div id="finalScoreNumber" class="final-score-number">0</div>
           <div class="final-score-total">de 30 preguntas correctas</div>
@@ -110,8 +140,8 @@
 
         <!-- Cobertura del banco total -->
         <div class="bank-coverage-box">
-          <div class="bank-coverage-title">Cobertura del Banco de 55 Preguntas</div>
-          <div id="bankCoverageText" class="bank-coverage-text">Has completado 30 de 55 preguntas.</div>
+          <div id="bankCoverageTitle" class="bank-coverage-title">Cobertura del Banco</div>
+          <div id="bankCoverageText" class="bank-coverage-text">Has completado 30 preguntas.</div>
           <div class="bank-coverage-bar-track">
             <div id="bankCoverageBar" class="bank-coverage-bar-fill"></div>
           </div>
@@ -124,12 +154,15 @@
           <button id="btnResetBank" class="btn btn-secondary" type="button">
             Reiniciar Ciclo del Banco (Ver Todas Desde Cero)
           </button>
+          <button id="btnBackToMenu" class="btn btn-secondary" type="button">
+            Volver a Seleccion de Cuestionarios
+          </button>
         </div>
 
         <!-- Seccion de revision detallada -->
         <div class="review-section">
           <h3 class="review-title">Revision Detallada de Respuestas</h3>
-          
+
           <div class="review-filters">
             <button class="filter-btn active" data-filter="all" type="button">Todas (30)</button>
             <button id="filterIncorrectBtn" class="filter-btn" data-filter="incorrect" type="button">Solo Incorrectas (0)</button>
@@ -146,6 +179,7 @@
   </main>
 
   <script src="questions.js"></script>
+  <script src="questions_final.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
